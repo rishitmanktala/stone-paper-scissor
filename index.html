@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stone Paper Scissor — Adaptive AI</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Fraunces:wght@500;700&family=Space+Grotesk:wght@400;500;600&display=swap");
+
+    :root {
+      --bg1: #0f1a24;
+      --bg2: #1c2e3a;
+      --bg3: #2a3b46;
+      --card: #f7f2e8;
+      --ink: #1a1a1a;
+      --accent: #c14a2c;
+      --accent-2: #1f7a6b;
+      --accent-3: #f2b04c;
+      --muted: #6c6c6c;
+      --win: #1d7c3a;
+      --loss: #b32b2b;
+      --tie: #7a6a2b;
+      --shadow: rgba(0, 0, 0, 0.25);
+      --glass: rgba(255, 255, 255, 0.6);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(900px 600px at 10% 10%, #2c4151 0%, #0f1a24 70%) fixed,
+                  radial-gradient(700px 700px at 90% 20%, #3a2f24 0%, #0f1a24 60%) fixed,
+                  linear-gradient(135deg, var(--bg1), var(--bg2));
+      color: var(--ink);
+      font-family: "Space Grotesk", "Gill Sans", "Gill Sans MT", sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::before {
+      background:
+        radial-gradient(200px 200px at 80% 80%, rgba(242, 176, 76, 0.18), transparent 70%),
+        radial-gradient(220px 220px at 20% 60%, rgba(31, 122, 107, 0.18), transparent 70%);
+      mix-blend-mode: screen;
+    }
+
+    body::after {
+      background-image:
+        linear-gradient(120deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 60%),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.02) 1px, transparent 1px, transparent 4px);
+    }
+
+    .frame {
+      width: min(980px, 100%);
+      background: var(--card);
+      border-radius: 22px;
+      box-shadow: 0 20px 40px var(--shadow);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      position: relative;
+      z-index: 1;
+    }
+
+    header {
+      background: linear-gradient(120deg, #f7e2c7, #f7cda5 60%, #f2b55f 110%);
+      padding: 24px 26px;
+      border-bottom: 2px solid #1f2b33;
+      display: grid;
+      gap: 8px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 34px);
+      letter-spacing: 0.5px;
+      font-family: "Fraunces", "Garamond", serif;
+    }
+
+    header p {
+      margin: 0;
+      color: #4a4a4a;
+      font-family: "Space Grotesk", "Gill Sans", sans-serif;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 18px;
+      padding: 20px;
+    }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: #fffaf2;
+      border: 1px solid #d4c8b4;
+      border-radius: 16px;
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    .arena {
+      display: grid;
+      gap: 16px;
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .score {
+      background: linear-gradient(180deg, #f9f2e6, #f3e4cf);
+      border: 1px solid #ccbfa9;
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: center;
+      font-family: "Space Grotesk", "Gill Sans", sans-serif;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .score strong {
+      display: block;
+      font-size: 22px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .btn {
+      border: 2px solid #1f2b33;
+      background: linear-gradient(140deg, #f7ead6, #f2d7b3);
+      padding: 16px 10px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-family: "Space Grotesk", "Gill Sans", sans-serif;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      display: grid;
+      gap: 6px;
+      align-content: center;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(0,0,0,0.18);
+      background: linear-gradient(140deg, #fbe9cf, #f3cfa0);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.18);
+    }
+
+    .btn .symbol {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+
+    .result {
+      background: #fff;
+      border: 1px dashed #c0b49f;
+      border-radius: 14px;
+      padding: 14px;
+      display: grid;
+      gap: 8px;
+      font-family: "Space Grotesk", "Gill Sans", sans-serif;
+    }
+
+    .result .headline {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .headline.win { color: var(--win); }
+    .headline.loss { color: var(--loss); }
+    .headline.tie { color: var(--tie); }
+
+    .ai-mind {
+      display: grid;
+      gap: 8px;
+    }
+
+    .mind-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: "Space Grotesk", "Gill Sans", sans-serif;
+      font-size: 14px;
+      color: #3f3f3f;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: #f0e6d5;
+      border: 1px solid #ccbfa9;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .log {
+      max-height: 260px;
+      overflow: auto;
+      border: 1px solid #d4c8b4;
+      border-radius: 12px;
+      padding: 10px;
+      background: #fff;
+      font-family: "Space Grotesk", "Gill Sans", sans-serif;
+      font-size: 13px;
+    }
+
+    .log-entry { padding: 6px 4px; border-bottom: 1px solid #eee; }
+    .log-entry:last-child { border-bottom: none; }
+
+    .side {
+      display: grid;
+      gap: 14px;
+    }
+
+    .stats {
+      display: grid;
+      gap: 8px;
+      font-family: "Space Grotesk", "Gill Sans", sans-serif;
+      font-size: 14px;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .stat-bar {
+      height: 6px;
+      flex: 1;
+      background: #efe3cf;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .stat-bar span {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-3));
+      width: 0%;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #f4ead8;
+      border: 1px solid #ccbfa9;
+      font-size: 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ghost {
+      background: transparent;
+      border: 2px dashed #7a6f5b;
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-family: "Space Grotesk", "Gill Sans", sans-serif;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .ghost:hover {
+      background: #efe3cf;
+      transform: translateY(-1px);
+    }
+
+    .legend-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 14, 18, 0.66);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    .legend-overlay.open {
+      display: flex;
+    }
+
+    .legend-modal {
+      width: min(760px, 100%);
+      max-height: min(720px, 88vh);
+      overflow: auto;
+      background: #fffaf2;
+      border: 2px solid #1f2b33;
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      padding: 18px;
+      animation: fadeUp 0.25s ease both;
+    }
+
+    .legend-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid #d8cab4;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    .legend-head h2 {
+      margin: 4px 0 0;
+      font-family: "Fraunces", "Garamond", serif;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .legend-close {
+      border: 2px solid #1f2b33;
+      background: #f3e1c9;
+      border-radius: 8px;
+      cursor: pointer;
+      font: inherit;
+      min-width: 38px;
+      height: 38px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .legend-item {
+      background: #ffffff;
+      border: 1px solid #d8cab4;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .legend-item strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #1f2b33;
+    }
+
+    .legend-item span {
+      color: #4c4c4c;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 14px; }
+      .controls,
+      .scoreboard,
+      .legend-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .fade-up {
+      animation: fadeUp 0.5s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <header>
+      <div class="tag">Predictive arena</div>
+      <h1>Stone Paper Scissor — Adaptive AI</h1>
+      <p>AI locks in a move based on a weighted ensemble of your patterns. It learns with every round.</p>
+    </header>
+    <main>
+      <section class="panel arena">
+        <div class="scoreboard">
+          <div class="score"><span>You</span><strong id="score-player">0</strong></div>
+          <div class="score"><span>Ties</span><strong id="score-tie">0</strong></div>
+          <div class="score"><span>AI</span><strong id="score-ai">0</strong></div>
+        </div>
+
+        <div class="controls">
+          <button class="btn" data-move="R"><span class="symbol">ROCK</span><span>Stone</span></button>
+          <button class="btn" data-move="P"><span class="symbol">PAPER</span><span>Paper</span></button>
+          <button class="btn" data-move="S"><span class="symbol">BLADE</span><span>Scissor</span></button>
+        </div>
+
+        <div class="result fade-up">
+          <div id="result-headline" class="headline">Make your move.</div>
+          <div id="result-detail">AI is waiting for enough data to sharpen its model.</div>
+          <div class="ai-mind">
+            <div class="mind-row"><span>AI locked:</span><span id="ai-locked">—</span></div>
+            <div class="mind-row"><span>Predicted you:</span><span id="ai-predicted">—</span></div>
+            <div class="mind-row"><span>Confidence:</span><span id="ai-confidence">—</span></div>
+            <div class="mind-row"><span>Top predictor:</span><span id="ai-top-predictor">—</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="tag">Recent rounds</div>
+          <div class="log" id="round-log"></div>
+        </div>
+      </section>
+
+      <aside class="panel side">
+        <div>
+          <div class="tag">Live stats</div>
+          <div class="stats" id="stats"></div>
+        </div>
+        <div>
+          <div class="tag">Predictor weights</div>
+          <div class="stats" id="predictor-weights"></div>
+        </div>
+        <div class="actions">
+          <button class="ghost" id="reset">Reset AI</button>
+          <button class="ghost" id="auto-play">Auto-play 20</button>
+          <button class="ghost" id="legend-open" type="button">Key / Legend</button>
+        </div>
+        <div class="pill">AI learns from streaks, transitions, outcomes, counters, and cycles.</div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="legend-overlay" id="legend-overlay" aria-hidden="true">
+    <section class="legend-modal" role="dialog" aria-modal="true" aria-labelledby="legend-title">
+      <div class="legend-head">
+        <div>
+          <div class="tag">Key</div>
+          <h2 id="legend-title">Terminology Legend</h2>
+        </div>
+        <button class="legend-close" id="legend-close" type="button" aria-label="Close legend">X</button>
+      </div>
+      <div class="legend-grid">
+        <div class="legend-item"><strong>Stone</strong><span>The rock move. It beats Scissor and loses to Paper.</span></div>
+        <div class="legend-item"><strong>Paper</strong><span>The paper move. It beats Stone and loses to Scissor.</span></div>
+        <div class="legend-item"><strong>Scissor</strong><span>The scissors move. It beats Paper and loses to Stone.</span></div>
+        <div class="legend-item"><strong>AI locked</strong><span>The move the AI actually chose for the current round.</span></div>
+        <div class="legend-item"><strong>Predicted you</strong><span>The move the AI believed you were most likely to play.</span></div>
+        <div class="legend-item"><strong>Confidence</strong><span>How strongly the AI's predictors agreed on your next move.</span></div>
+        <div class="legend-item"><strong>Top predictor</strong><span>The model that had the strongest influence on the AI's guess.</span></div>
+        <div class="legend-item"><strong>Predictor weights</strong><span>Scores showing which prediction methods are currently performing best.</span></div>
+        <div class="legend-item"><strong>N-gram</strong><span>Looks for repeated short sequences in your move history.</span></div>
+        <div class="legend-item"><strong>Transition</strong><span>Checks what you usually play after your previous move.</span></div>
+        <div class="legend-item"><strong>Frequency</strong><span>Tracks the move you have used most often overall.</span></div>
+        <div class="legend-item"><strong>Outcome</strong><span>Checks what you tend to play after winning, losing, or tying.</span></div>
+        <div class="legend-item"><strong>Counter-bias</strong><span>Looks for whether you react to the AI's previous moves.</span></div>
+        <div class="legend-item"><strong>Cycle</strong><span>Detects repeating move loops, such as Stone, Paper, Scissor, then repeat.</span></div>
+        <div class="legend-item"><strong>Streak</strong><span>Detects when you keep choosing the same move several times.</span></div>
+        <div class="legend-item"><strong>Auto-play 20</strong><span>Runs 20 random rounds so you can quickly watch the AI stats change.</span></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MOVES = ["R", "P", "S"];
+    const NAMES = { R: "Stone", P: "Paper", S: "Scissor" };
+
+    const state = {
+      player: [],
+      ai: [],
+      outcomes: [],
+      score: { player: 0, ai: 0, tie: 0 },
+      ngram: new Map(),
+      predictors: []
+    };
+
+    function counterMove(move) {
+      if (move === "R") return "P";
+      if (move === "P") return "S";
+      return "R";
+    }
+
+    function outcome(player, ai) {
+      if (player === ai) return "tie";
+      if ((player === "R" && ai === "S") || (player === "P" && ai === "R") || (player === "S" && ai === "P")) return "player";
+      return "ai";
+    }
+
+    function randMove() {
+      return MOVES[Math.floor(Math.random() * MOVES.length)];
+    }
+
+    function last(arr, n = 1) {
+      return arr.length >= n ? arr.slice(-n) : [];
+    }
+
+    function recordNgram(seq, nextMove) {
+      const key = seq.join("");
+      if (!key) return;
+      if (!state.ngram.has(key)) state.ngram.set(key, { R: 0, P: 0, S: 0 });
+      state.ngram.get(key)[nextMove] += 1;
+    }
+
+    function ngramPredict(maxOrder = 4) {
+      const history = state.player;
+      for (let n = Math.min(maxOrder, history.length); n >= 1; n--) {
+        const key = history.slice(-n).join("");
+        if (state.ngram.has(key)) {
+          const counts = state.ngram.get(key);
+          return mostLikely(counts);
+        }
+      }
+      return null;
+    }
+
+    function mostLikely(counts) {
+      const entries = Object.entries(counts);
+      let best = null;
+      let bestVal = -1;
+      for (const [move, count] of entries) {
+        if (count > bestVal) {
+          bestVal = count;
+          best = move;
+        }
+      }
+      if (bestVal <= 0) return null;
+      const ties = entries.filter(([, c]) => c === bestVal).map(([m]) => m);
+      return ties[Math.floor(Math.random() * ties.length)];
+    }
+
+    function transitionPredict() {
+      const history = state.player;
+      if (history.length < 2) return null;
+      const lastMove = history[history.length - 1];
+      const counts = { R: 0, P: 0, S: 0 };
+      for (let i = 0; i < history.length - 1; i++) {
+        if (history[i] === lastMove) counts[history[i + 1]] += 1;
+      }
+      return mostLikely(counts);
+    }
+
+    function frequencyPredict() {
+      const counts = { R: 0, P: 0, S: 0 };
+      for (const m of state.player) counts[m] += 1;
+      return mostLikely(counts);
+    }
+
+    function outcomePredict() {
+      if (state.outcomes.length < 2) return null;
+      const lastOutcome = state.outcomes[state.outcomes.length - 1];
+      const counts = { R: 0, P: 0, S: 0 };
+      for (let i = 0; i < state.outcomes.length - 1; i++) {
+        if (state.outcomes[i] === lastOutcome) counts[state.player[i + 1]] += 1;
+      }
+      return mostLikely(counts);
+    }
+
+    function antiAiPredict() {
+      if (state.ai.length < 2) return null;
+      const lastAi = state.ai[state.ai.length - 1];
+      const counts = { R: 0, P: 0, S: 0 };
+      for (let i = 0; i < state.ai.length - 1; i++) {
+        if (state.ai[i] === lastAi) counts[state.player[i + 1]] += 1;
+      }
+      return mostLikely(counts);
+    }
+
+    function cyclePredict() {
+      const history = state.player;
+      if (history.length < 6) return null;
+      const recent = history.slice(-6);
+      if (recent.slice(0, 3).join("") === recent.slice(3).join("")) {
+        return recent[0];
+      }
+      return null;
+    }
+
+    function streakPredict() {
+      const history = state.player;
+      if (history.length < 2) return null;
+      const lastMove = history[history.length - 1];
+      const streak = history.slice().reverse().findIndex(m => m !== lastMove);
+      if (streak === -1) return lastMove;
+      if (streak >= 2) return lastMove;
+      return null;
+    }
+
+    function initPredictors() {
+      state.predictors = [
+        { name: "N-gram", score: 0, predict: () => ngramPredict(4), last: null },
+        { name: "Transition", score: 0, predict: transitionPredict, last: null },
+        { name: "Frequency", score: 0, predict: frequencyPredict, last: null },
+        { name: "Outcome", score: 0, predict: outcomePredict, last: null },
+        { name: "Counter-bias", score: 0, predict: antiAiPredict, last: null },
+        { name: "Cycle", score: 0, predict: cyclePredict, last: null },
+        { name: "Streak", score: 0, predict: streakPredict, last: null }
+      ];
+    }
+
+    function weightedPrediction() {
+      const votes = { R: 0, P: 0, S: 0 };
+      let topPredictor = null;
+      let topWeight = -1;
+      const alpha = 1.3;
+
+      for (const p of state.predictors) {
+        const guess = p.predict();
+        p.last = guess;
+        if (!guess) continue;
+        const weight = Math.exp(p.score * alpha);
+        votes[guess] += weight;
+        if (weight > topWeight) {
+          topWeight = weight;
+          topPredictor = p.name;
+        }
+      }
+
+      const total = votes.R + votes.P + votes.S;
+      if (total === 0) {
+        return { predicted: randMove(), confidence: 0.33, topPredictor: "Random" };
+      }
+      const bestMove = Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
+      const confidence = votes[bestMove] / total;
+      return { predicted: bestMove, confidence, topPredictor: topPredictor || "Ensemble" };
+    }
+
+    function updatePredictorScores(actual) {
+      const decay = 0.88;
+      for (const p of state.predictors) {
+        p.score *= decay;
+        if (p.last && p.last === actual) p.score += 1;
+      }
+    }
+
+    function updateNgrams() {
+      const history = state.player;
+      const latest = history[history.length - 1];
+      for (let n = 1; n <= 4; n++) {
+        if (history.length <= n) continue;
+        const seq = history.slice(-n - 1, -1);
+        recordNgram(seq, latest);
+      }
+    }
+
+    function playRound(playerMove) {
+      const prediction = weightedPrediction();
+      const aiMove = counterMove(prediction.predicted);
+      const result = outcome(playerMove, aiMove);
+
+      state.player.push(playerMove);
+      state.ai.push(aiMove);
+      state.outcomes.push(result);
+      updateNgrams();
+      updatePredictorScores(playerMove);
+
+      if (result === "player") state.score.player += 1;
+      if (result === "ai") state.score.ai += 1;
+      if (result === "tie") state.score.tie += 1;
+
+      renderRound(playerMove, aiMove, result, prediction);
+      renderStats();
+    }
+
+    function renderRound(playerMove, aiMove, result, prediction) {
+      const resultCard = document.querySelector(".result");
+      resultCard.classList.remove("fade-up");
+      void resultCard.offsetWidth;
+      resultCard.classList.add("fade-up");
+
+      document.getElementById("score-player").textContent = state.score.player;
+      document.getElementById("score-ai").textContent = state.score.ai;
+      document.getElementById("score-tie").textContent = state.score.tie;
+
+      const headline = document.getElementById("result-headline");
+      headline.className = "headline " + result;
+      if (result === "player") headline.textContent = "You win this round.";
+      if (result === "ai") headline.textContent = "AI wins this round.";
+      if (result === "tie") headline.textContent = "Round tied.";
+
+      document.getElementById("result-detail").textContent =
+        `You played ${NAMES[playerMove]}. AI played ${NAMES[aiMove]}.`;
+      document.getElementById("ai-locked").textContent = NAMES[aiMove];
+      document.getElementById("ai-predicted").textContent = NAMES[prediction.predicted];
+      document.getElementById("ai-confidence").textContent = `${Math.round(prediction.confidence * 100)}%`;
+      document.getElementById("ai-top-predictor").textContent = prediction.topPredictor;
+
+      const log = document.getElementById("round-log");
+      const entry = document.createElement("div");
+      entry.className = "log-entry";
+      entry.textContent = `${state.player.length}. You: ${NAMES[playerMove]} | AI: ${NAMES[aiMove]} | ${result.toUpperCase()}`;
+      log.prepend(entry);
+      if (log.children.length > 40) log.removeChild(log.lastChild);
+    }
+
+    function renderStats() {
+      const total = state.player.length;
+      const winRate = total ? ((state.score.ai / total) * 100).toFixed(1) : "0.0";
+      const playerRate = total ? ((state.score.player / total) * 100).toFixed(1) : "0.0";
+      const tieRate = total ? ((state.score.tie / total) * 100).toFixed(1) : "0.0";
+
+      const counts = { R: 0, P: 0, S: 0 };
+      for (const m of state.player) counts[m] += 1;
+
+      const stats = document.getElementById("stats");
+      stats.innerHTML = `
+        <div>Rounds played: <strong>${total}</strong></div>
+        <div class="stat-row">
+          <span>AI win rate</span>
+          <strong>${winRate}%</strong>
+        </div>
+        <div class="stat-bar"><span style="width:${winRate}%"></span></div>
+        <div class="stat-row">
+          <span>Your win rate</span>
+          <strong>${playerRate}%</strong>
+        </div>
+        <div class="stat-bar"><span style="width:${playerRate}%"></span></div>
+        <div class="stat-row">
+          <span>Tie rate</span>
+          <strong>${tieRate}%</strong>
+        </div>
+        <div class="stat-bar"><span style="width:${tieRate}%"></span></div>
+        <div>Most common pick: <strong>${NAMES[mostLikely(counts) || "R"]}</strong></div>
+      `;
+
+      const weights = document.getElementById("predictor-weights");
+      weights.innerHTML = "";
+      const alpha = 1.3;
+      const sorted = [...state.predictors]
+        .map(p => ({ name: p.name, weight: Math.exp(p.score * alpha).toFixed(2) }))
+        .sort((a, b) => b.weight - a.weight);
+      for (const w of sorted) {
+        const row = document.createElement("div");
+        row.textContent = `${w.name}: ${w.weight}`;
+        weights.appendChild(row);
+      }
+    }
+
+    function reset() {
+      state.player = [];
+      state.ai = [];
+      state.outcomes = [];
+      state.score = { player: 0, ai: 0, tie: 0 };
+      state.ngram = new Map();
+      initPredictors();
+      document.getElementById("round-log").innerHTML = "";
+      document.getElementById("result-headline").textContent = "Make your move.";
+      document.getElementById("result-headline").className = "headline";
+      document.getElementById("result-detail").textContent = "AI is waiting for enough data to sharpen its model.";
+      document.getElementById("ai-locked").textContent = "—";
+      document.getElementById("ai-predicted").textContent = "—";
+      document.getElementById("ai-confidence").textContent = "—";
+      document.getElementById("ai-top-predictor").textContent = "—";
+      renderStats();
+    }
+
+    function autoPlay(times = 20) {
+      for (let i = 0; i < times; i++) {
+        const playerMove = randMove();
+        playRound(playerMove);
+      }
+    }
+
+    function openLegend() {
+      const overlay = document.getElementById("legend-overlay");
+      overlay.classList.add("open");
+      overlay.setAttribute("aria-hidden", "false");
+      document.getElementById("legend-close").focus();
+    }
+
+    function closeLegend() {
+      const overlay = document.getElementById("legend-overlay");
+      overlay.classList.remove("open");
+      overlay.setAttribute("aria-hidden", "true");
+      document.getElementById("legend-open").focus();
+    }
+
+    document.querySelectorAll(".btn").forEach(btn => {
+      btn.addEventListener("click", () => playRound(btn.dataset.move));
+    });
+
+    document.getElementById("reset").addEventListener("click", reset);
+    document.getElementById("auto-play").addEventListener("click", () => autoPlay(20));
+    document.getElementById("legend-open").addEventListener("click", openLegend);
+    document.getElementById("legend-close").addEventListener("click", closeLegend);
+    document.getElementById("legend-overlay").addEventListener("click", event => {
+      if (event.target.id === "legend-overlay") closeLegend();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && document.getElementById("legend-overlay").classList.contains("open")) {
+        closeLegend();
+      }
+    });
+
+    initPredictors();
+    renderStats();
+  </script>
+</body>
+</html>
